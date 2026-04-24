@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Floor Plan Copilot</title>
+    <style>
+        :root {
+            --primary-color: #00d4ff;
+            --primary-dark: #0099cc;
+            --secondary-color: #1a1f35;
+            --bg-dark: #0f1419;
+            --bg-surface: #1a1f35;
+            --text-primary: #ffffff;
+            --text-secondary: #a0aec0;
+            --border-color: #00d4ff33;
+            --accent-green: #00ff88;
+            --blueprint-grid: #00d4ff11;
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 8px 24px rgba(0, 212, 255, 0.1);
+            --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+                'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+                sans-serif;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, #1a2744 100%);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+            background-attachment: fixed;
+        }
+
+        /* Subtle grid background pattern */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                linear-gradient(0deg, var(--blueprint-grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--blueprint-grid) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        header {
+            position: relative;
+            z-index: 10;
+            padding: 2rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            backdrop-filter: blur(10px);
+            background: rgba(15, 20, 25, 0.5);
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-green));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            font-weight: 400;
+        }
+
+        main {
+            position: relative;
+            z-index: 5;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 3rem 1rem;
+        }
+
+        .container-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        @media (max-width: 1024px) {
+            .container-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: linear-gradient(135deg, var(--bg-surface) 0%, rgba(26, 31, 53, 0.8) 100%);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            backdrop-filter: blur(10px);
+            box-shadow: var(--shadow-md);
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.1), transparent);
+            transition: left 0.6s ease;
+        }
+
+        .card:hover {
+            border-color: var(--primary-color);
+            box-shadow: 0 16px 48px rgba(0, 212, 255, 0.15);
+            transform: translateY(-4px);
+        }
+
+        .card:hover::before {
+            left: 100%;
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .card-icon {
+            font-size: 1.5rem;
+        }
+
+        .input-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 1rem;
+            background: rgba(0, 212, 255, 0.05);
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.95rem;
+            resize: vertical;
+            transition: var(--transition);
+            line-height: 1.6;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            background: rgba(0, 212, 255, 0.08);
+            box-shadow: 0 0 16px rgba(0, 212, 255, 0.2);
+        }
+
+        textarea::placeholder {
+            color: var(--text-secondary);
+            opacity: 0.6;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        button {
+            padding: 0.875rem 1.75rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.5s, height 0.5s;
+        }
+
+        button:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            color: var(--bg-dark);
+            box-shadow: 0 8px 24px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(0, 212, 255, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 2px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-disabled {
+            background: rgba(100, 100, 100, 0.3);
+            color: var(--text-secondary);
+            cursor: not-allowed;
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-disabled:hover {
+            background: rgba(100, 100, 100, 0.3);
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* JSON Preview Panel */
+        .json-preview {
+            background: rgba(0, 212, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.5rem;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            overflow-x: auto;
+            color: var(--accent-green);
+            margin-bottom: 1.5rem;
+            min-height: 250px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .json-content {
+            width: 100%;
+            text-align: left;
+            animation: fadeInCode 0.5s ease;
+        }
+
+        @keyframes fadeInCode {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Blueprint Preview Section */
+        .blueprint-container {
+            background: linear-gradient(135deg, var(--bg-surface) 0%, rgba(26, 31, 53, 0.8) 100%);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        .blueprint-canvas {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.03), rgba(0, 100, 120, 0.05));
+            border: 2px dashed var(--primary-color);
+            border-radius: 8px;
+            aspect-ratio: 16/9;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .blueprint-canvas svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .blueprint-placeholder {
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .blueprint-placeholder-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        .blueprint-placeholder-text {
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        .rooms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            padding: 2rem 0;
+            animation: slideInRooms 0.6s ease;
+        }
+
+        @keyframes slideInRooms {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        .room {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(0, 100, 120, 0.05));
+            border: 2px solid var(--primary-color);
+            border-radius: 6px;
+            padding: 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .room::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.1) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .room:hover {
+            border-color: var(--accent-green);
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.1), rgba(0, 150, 120, 0.05));
+            transform: scale(1.05);
+        }
+
+        .room-name {
+            font-weight: 600;
+            color: var(--primary-color);
+            font-size: 0.95rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .room-size {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* Download Section */
+        .download-section {
+            background: linear-gradient(135deg, var(--bg-surface) 0%, rgba(26, 31, 53, 0.8) 100%);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .download-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            opacity: 0.7;
+        }
+
+        .download-text {
+            color: var(--text-secondary);
+            margin-bottom: 1.5rem;
+            font-size: 0.95rem;
+        }
+
+        /* Status message */
+        .status-message {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--accent-green);
+            color: var(--accent-green);
+            font-size: 0.9rem;
+            animation: slideDown 0.3s ease;
+            display: none;
+        }
+
+        .status-message.show {
+            display: block;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Loading animation */
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(0, 212, 255, 0.2);
+            border-top: 2px solid var(--primary-color);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            main {
+                padding: 1.5rem 1rem;
+            }
+
+            .card {
+                padding: 1.5rem;
+            }
+
+            textarea {
+                min-height: 120px;
+            }
+
+            .blueprint-canvas {
+                aspect-ratio: 4/3;
+            }
+
+            .rooms-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 0.75rem;
+            }
+
+            button {
+                padding: 0.75rem 1.5rem;
+                font-size: 0.85rem;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            .logo {
+                font-size: 1.2rem;
+            }
+
+            .json-preview {
+                font-size: 0.75rem;
+                padding: 1rem;
+            }
+        }
+
+        /* Accessibility */
+        button:focus {
+            outline: 2px solid var(--primary-color);
+            outline-offset: 2px;
+        }
+
+        textarea:focus {
+            outline: none;
+        }
+
+        /* Smooth scrolling for long content */
+        .json-preview {
+            scroll-behavior: smooth;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header>
+        <div class="header-content">
+            <div class="logo">🏗️ AI Floor Plan Copilot</div>
+            <div class="subtitle">Convert natural language house requirements into AutoCAD-ready plans</div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Status Message -->
+        <div class="status-message" id="statusMessage"></div>
+
+        <!-- Input and Preview Section -->
+        <div class="container-grid">
+            <!-- Input Card -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="card-icon">✏️</span>
+                    Describe Your Home
+                </div>
+                
+                <div class="input-group">
+                    <label for="floorplanInput">Natural Language Description</label>
+                    <textarea 
+                        id="floorplanInput"
+                        placeholder="2 bedroom house, 2 bathrooms, kitchen east, pooja room, 1200 sq ft"
+                    ></textarea>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn-primary" id="generateBtn">Generate Plan</button>
+                    <button class="btn-secondary" id="clearBtn">Clear</button>
+                </div>
+            </div>
+
+            <!-- JSON Preview Card -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="card-icon">📋</span>
+                    Parsed Structure
+                </div>
+                
+                <div class="json-preview" id="jsonPreview">
+                    <div class="json-content">
+                        <code>{
+  "status": "awaiting_input",
+  "message": "Click 'Generate Plan' to parse your description"
+}</code>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Blueprint Preview Section -->
+        <div class="blueprint-container">
+            <div class="card-title">
+                <span class="card-icon">📐</span>
+                Floor Plan Preview
+            </div>
+            
+            <div class="blueprint-canvas" id="blueprintCanvas">
+                <div class="blueprint-placeholder">
+                    <div class="blueprint-placeholder-icon">📐</div>
+                    <div class="blueprint-placeholder-text">Your floor plan will appear here</div>
+                </div>
+            </div>
+
+            <div class="rooms-grid" id="roomsGrid" style="display: none;"></div>
+        </div>
+
+        <!-- Download Section -->
+        <div class="download-section">
+            <div class="card-title">
+                <span class="card-icon">⬇️</span>
+                Export
+            </div>
+            
+            <div class="download-icon">📥</div>
+            
+            <div class="download-text">
+                Generate and refine your floor plan, then export to DXF format for use in AutoCAD
+            </div>
+            
+            <button class="btn-primary" id="downloadBtn" disabled>
+                📥 Download DXF
+            </button>
+        </div>
+    </main>
+
+    <!-- JavaScript -->
+    <script>
+        const API_URL = 'http://localhost:5000/api';
+
+        // Send request to backend
+        async function generateFloorPlanFromBackend(input) {
+            try {
+                const response = await fetch(`${API_URL}/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ prompt: input })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Backend error');
+                }
+
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('Backend error:', error);
+                showStatusMessage(`❌ Error: ${error.message}`);
+                return null;
+            }
+        }
+
+        // Room generator (for grid display if needed)
+        function generateRooms(floorPlan) {
+            const rooms = [];
+            
+            if (floorPlan.bedrooms > 0) {
+                for (let i = 1; i <= floorPlan.bedrooms; i++) {
+                    rooms.push({
+                        name: `Bedroom ${i}`,
+                        size: `${Math.round(120 + Math.random() * 80)} sqft`
+                    });
+                }
+            }
+            
+            if (floorPlan.bathrooms > 0) {
+                for (let i = 1; i <= floorPlan.bathrooms; i++) {
+                    rooms.push({
+                        name: `Bathroom ${i}`,
+                        size: `${Math.round(40 + Math.random() * 20)} sqft`
+                    });
+                }
+            }
+            
+            rooms.push({ name: 'Kitchen', size: `${Math.round(100 + Math.random() * 50)} sqft` });
+            rooms.push({ name: 'Living Room', size: `${Math.round(200 + Math.random() * 100)} sqft` });
+            
+            if (floorPlan.dining_room) {
+                rooms.push({ name: 'Dining', size: `${Math.round(120 + Math.random() * 60)} sqft` });
+            }
+            
+            if (floorPlan.pooja_room) {
+                rooms.push({ name: 'Pooja Room', size: `${Math.round(60 + Math.random() * 30)} sqft` });
+            }
+            
+            if (floorPlan.study_room) {
+                rooms.push({ name: 'Study Room', size: `${Math.round(100 + Math.random() * 50)} sqft` });
+            }
+            
+            return rooms;
+        }
+
+        // Generate SVG floor plan from layout data
+        function generateSVGFloorPlan(layout) {
+            if (!layout || !layout.rooms) {
+                return '';
+            }
+            
+            const padding = 20;
+            const scale = 4;  // Pixels per unit
+            const width = layout.total_width * scale + padding * 2;
+            const height = layout.total_height * scale + padding * 2;
+            
+            let svg = `<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">`;
+            
+            // Background
+            svg += `<rect width="${width}" height="${height}" fill="#0f1419" stroke="none"/>`;
+            
+            // Grid pattern (subtle)
+            svg += `<defs>
+                <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#00d4ff" stroke-width="0.5" opacity="0.1"/>
+                </pattern>
+            </defs>`;
+            
+            svg += `<rect x="${padding}" y="${padding}" width="${layout.total_width * scale}" height="${layout.total_height * scale}" fill="url(#grid)" stroke="#00d4ff" stroke-width="2"/>`;
+            
+            // Draw rooms
+            layout.rooms.forEach(room => {
+                const x = padding + room.x * scale;
+                const y = padding + room.y * scale;
+                const roomWidth = room.width * scale;
+                const roomHeight = room.height * scale;
+                const color = room.color || '#0099cc';
+                
+                // Room rectangle
+                svg += `<rect x="${x}" y="${y}" width="${roomWidth}" height="${roomHeight}" fill="${color}" fill-opacity="0.15" stroke="${color}" stroke-width="2" rx="2"/>`;
+                
+                // Room label
+                const fontSize = Math.max(10, Math.min(14, roomWidth / room.name.length * 1.5));
+                const textX = x + roomWidth / 2;
+                const textY = y + roomHeight / 2;
+                
+                svg += `<text x="${textX}" y="${textY}" font-size="${fontSize}" fill="${color}" text-anchor="middle" dominant-baseline="middle" font-weight="600">${escapeHtml(room.name)}</text>`;
+                
+                // Room dimensions
+                const dimensionText = `${room.width}x${room.height}`;
+                svg += `<text x="${textX}" y="${textY + fontSize + 4}" font-size="8" fill="#a0aec0" text-anchor="middle" opacity="0.7">${dimensionText}</text>`;
+            });
+            
+            // Outer frame
+            svg += `<rect x="${padding}" y="${padding}" width="${layout.total_width * scale}" height="${layout.total_height * scale}" fill="none" stroke="#00ff88" stroke-width="3"/>`;
+            
+            // Title
+            svg += `<text x="${width / 2}" y="${padding - 5}" font-size="12" fill="#00ff88" text-anchor="middle" font-weight="600">Floor Plan (${layout.total_width}x${layout.total_height} units)</text>`;
+            
+            svg += `</svg>`;
+            
+            return svg;
+        }
+
+        // Format JSON for display
+        function formatJSON(obj) {
+            return JSON.stringify(obj, null, 2);
+        }
+
+        // Global state for current layout
+        let currentLayout = null;
+        let currentFloorPlan = null;
+
+        // Update UI with generated data
+        function updateUI(floorPlan, layout) {
+            // Update JSON preview
+            const jsonPreview = document.getElementById('jsonPreview');
+            
+            // Create display JSON (without layout data for cleaner view)
+            const displayData = { ...floorPlan };
+            delete displayData.layout;
+            
+            jsonPreview.innerHTML = `<div class="json-content"><code>${escapeHtml(formatJSON(displayData))}</code></div>`;
+            
+            // Generate SVG from layout
+            const blueprintCanvas = document.getElementById('blueprintCanvas');
+            blueprintCanvas.innerHTML = generateSVGFloorPlan(layout);
+            
+            // Store layout for export
+            currentLayout = layout;
+            currentFloorPlan = floorPlan;
+            
+            // Enable download button
+            const downloadBtn = document.getElementById('downloadBtn');
+            downloadBtn.disabled = false;
+            downloadBtn.classList.remove('btn-disabled');
+            downloadBtn.classList.add('btn-primary');
+            
+            // Show status message
+            showStatusMessage(`✨ Generated floor plan with ${layout.rooms.length} rooms`);
+        }
+
+        // Download DXF file
+        async function downloadDXF() {
+            if (!currentLayout) {
+                showStatusMessage('⚠️ Generate a floor plan first');
+                return;
+            }
+            
+            const downloadBtn = document.getElementById('downloadBtn');
+            downloadBtn.disabled = true;
+            downloadBtn.innerHTML = '<span class="loading-spinner"></span> Exporting...';
+            
+            try {
+                const response = await fetch(`${API_URL}/export_dxf`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ layout: currentLayout })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Export failed: ${response.status}`);
+                }
+
+                // Get the blob and create download link
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'floorplan.dxf';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(url);
+
+                showStatusMessage('✅ DXF downloaded successfully! Open in AutoCAD');
+            } catch (error) {
+                console.error('DXF export error:', error);
+                showStatusMessage(`❌ Export failed: ${error.message}`);
+            } finally {
+                downloadBtn.disabled = false;
+                downloadBtn.innerHTML = '📥 Download DXF';
+            }
+        }
+
+        // Utility functions
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        function showStatusMessage(message) {
+            const statusMsg = document.getElementById('statusMessage');
+            statusMsg.textContent = message;
+            statusMsg.classList.add('show');
+            
+            setTimeout(() => {
+                statusMsg.classList.remove('show');
+            }, 4000);
+        }
+
+        function resetUI() {
+            const blueprintCanvas = document.getElementById('blueprintCanvas');
+            const jsonPreview = document.getElementById('jsonPreview');
+            const downloadBtn = document.getElementById('downloadBtn');
+            
+            blueprintCanvas.innerHTML = `
+                <div class="blueprint-placeholder">
+                    <div class="blueprint-placeholder-icon">📐</div>
+                    <div class="blueprint-placeholder-text">Your floor plan will appear here</div>
+                </div>
+            `;
+            
+            jsonPreview.innerHTML = `<div class="json-content"><code>{
+  "status": "cleared",
+  "message": "Ready for new input"
+}</code></div>`;
+            
+            // Disable download button
+            downloadBtn.disabled = true;
+            downloadBtn.classList.remove('btn-primary');
+            downloadBtn.classList.add('btn-disabled');
+            
+            // Clear stored layout
+            currentLayout = null;
+            currentFloorPlan = null;
+        }
+
+        // Event listeners
+        document.getElementById('generateBtn').addEventListener('click', async function() {
+            const input = document.getElementById('floorplanInput').value.trim();
+            
+            if (!input) {
+                showStatusMessage('⚠️ Please describe your home requirements');
+                return;
+            }
+            
+            // Add loading state
+            this.disabled = true;
+            this.innerHTML = '<span class="loading-spinner"></span> Generating...';
+            
+            // Call backend
+            const floorPlan = await generateFloorPlanFromBackend(input);
+            
+            if (floorPlan && floorPlan.status === 'success' && floorPlan.layout) {
+                updateUI(floorPlan, floorPlan.layout);
+            }
+            
+            // Reset button
+            this.disabled = false;
+            this.innerHTML = 'Generate Plan';
+        });
+
+        document.getElementById('clearBtn').addEventListener('click', function() {
+            document.getElementById('floorplanInput').value = '';
+            resetUI();
+            showStatusMessage('🔄 Cleared. Enter new requirements to continue.');
+        });
+
+        document.getElementById('downloadBtn').addEventListener('click', function() {
+            downloadDXF();
+        });
+
+        // Allow Enter key to generate (when Ctrl/Cmd is held)
+        document.getElementById('floorplanInput').addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                document.getElementById('generateBtn').click();
+            }
+        });
+
+        // Focus effects
+        document.getElementById('floorplanInput').addEventListener('focus', function() {
+            this.placeholder = 'Start typing... (Ctrl+Enter to generate)';
+        });
+
+        document.getElementById('floorplanInput').addEventListener('blur', function() {
+            this.placeholder = '2 bedroom house, 2 bathrooms, kitchen east, pooja room, 1200 sq ft';
+        });
+
+        // Initialize
+        console.log('🏗️ AI Floor Plan Copilot Frontend loaded');
+        console.log(`🔗 Backend API: ${API_URL}`);
+    </script>
+</body>
+</html>
